@@ -16,4 +16,4 @@ jobs:
       - name: Build Mod
         uses: geode-sdk/build-geode-mod@main
         with:
-          project: ./default
+          path: ./default
