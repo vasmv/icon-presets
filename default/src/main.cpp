@@ -1,6 +1,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/GJGarageLayer.hpp>
 #include <Geode/ui/Popup.hpp>
+#include <Geode/ui/BasedButtonSprite.hpp>
 
 using namespace geode::prelude;
 
@@ -203,9 +204,17 @@ class $modify(MyGarageLayer, GJGarageLayer) {
     bool init() {
         if (!GJGarageLayer::init()) return false;
 
-        auto spr = CCSprite::createWithSpriteFrameName("GJ_plusBtn_001.png");
-        spr->setScale(0.7f);
-        auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(MyGarageLayer::onOpenPresets));
+        auto innerSpr = CCSprite::createWithSpriteFrameName("GJ_duplicateBtn_001.png");
+        if (!innerSpr) {
+            innerSpr = CCSprite::createWithSpriteFrameName("GJ_plusBtn_001.png");
+        }
+        auto circleSpr = CircleButtonSprite::create(
+            innerSpr,
+            CircleBaseColor::Green,
+            CircleBaseSize::Small
+        );
+        auto btn = CCMenuItemSpriteExtra::create(circleSpr, this, menu_selector(MyGarageLayer::onOpenPresets));
+        btn->setID("icon-presets-btn"_spr);
 
         if (auto menu = this->getChildByID("shards-menu")) {
             menu->addChild(btn);
