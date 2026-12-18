@@ -18,3 +18,9 @@ jobs:
         with:
           path: ./default
           sdk: v6.1.0
+          export-geode: true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: loaxx1.icon-presets
+          path: default/build/*.geode
