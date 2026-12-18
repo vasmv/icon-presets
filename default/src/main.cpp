@@ -157,17 +157,21 @@ protected:
         gm->setPlayerJetpack(p.jetpack);
         gm->setPlayerColor(p.color1);
         gm->setPlayerColor2(p.color2);
-        gm->setPlayerGlowColor(p.color3);
+        gm->setPlayerColor3(p.color3);
         gm->setPlayerGlow(p.glow);
         gm->setPlayerStreak(p.streak);
-        gm->setPlayerShipFire(p.shipFire);
+        gm->setPlayerShipStreak(p.shipFire);
         gm->setPlayerDeathEffect(p.death);
 
         if (m_garage) {
             m_garage->updatePlayerColors();
             if (m_garage->m_playerObject) {
-                m_garage->m_playerObject->updatePlayerFrame(p.cube);
-                m_garage->m_playerObject->updateGlowColor();
+                m_garage->m_playerObject->updatePlayerFrame(p.cube, IconType::Cube);
+                m_garage->m_playerObject->setGlowOutline(gm->colorForIdx(p.color3));
+                m_garage->m_playerObject->enableCustomGlowColor(gm->colorForIdx(p.color3));
+                if (!p.glow) {
+                    m_garage->m_playerObject->disableGlowOutline();
+                }
             }
         }
         Notification::create(fmt::format("Loaded {}!", p.name), NotificationIcon::Success)->show();
