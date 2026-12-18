@@ -1,117 +1,222 @@
-{%- if comments -%}
-/**
- * Include the Geode headers.
- */
-{% endif -%}
 #include <Geode/Geode.hpp>
-{% if comments %}
-/**
- * Brings cocos2d and all Geode namespaces to the current scope.
- */
-{%- endif %}
+#include <Geode/modify/GJGarageLayer.hpp>
+#include <Geode/ui/Popup.hpp>
+
 using namespace geode::prelude;
-{% if comments %}
-/**
- * `$modify` lets you extend and modify GD's classes.
- * To hook a function in Geode, simply $modify the class
- * and write a new function definition with the signature of
- * the function you want to hook.
- *
- * Here we use the overloaded `$modify` macro to set our own class name,
- * so that we can use it for button callbacks.
- *
- * Notice the header being included, you *must* include the header for
- * the class you are modifying, or you will get a compile error.
- *
- * Another way you could do this is like this:
- *
- * struct MyMenuLayer : Modify<MyMenuLayer, MenuLayer> {};
- */
-{%- endif %}
-#include <Geode/modify/MenuLayer.hpp>
-class $modify(MyMenuLayer, MenuLayer) {
-{%- if comments %}
-	/**
-	 * Typically classes in GD are initialized using the `init` function, (though not always!),
-	 * so here we use it to add our own button to the bottom menu.
-	 *
-	 * Note that for all hooks, your signature has to *match exactly*,
-	 * `void init()` would not place a hook!
-	*/
-{%- endif %}
-	bool init() {
-{%- if comments %}
-		/**
-		 * We call the original init function so that the
-		 * original class is properly initialized.
-		 */
-{%- endif %}
-		if (!MenuLayer::init()) {
-			return false;
-		}
-{% if comments %}
-		/**
-		 * You can use methods from the `geode::log` namespace to log messages to the console,
-		 * being useful for debugging and such. See this page for more info about logging:
-		 * https://docs.geode-sdk.org/tutorials/logging
-		*/
-{%- endif %}
-		log::debug("Hello from my MenuLayer::init hook! This layer has {} children.", this->getChildrenCount());
-{% if comments %}
-		/**
-		 * See this page for more info about buttons
-		 * https://docs.geode-sdk.org/tutorials/buttons
-		*/
-{%- endif %}
-		auto myButton = CCMenuItemSpriteExtra::create(
-			CCSprite::createWithSpriteFrameName("GJ_likeBtn_001.png"),
-			this,
-{%- if comments %}
-			/**
-			 * Here we use the name we set earlier for our modify class.
-			*/
-{%- endif %}
-			menu_selector(MyMenuLayer::onMyButton)
-		);
-{% if comments %}
-		/**
-		 * Here we access the `bottom-menu` node by its ID, and add our button to it.
-		 * Node IDs are a Geode feature, see this page for more info about it:
-		 * https://docs.geode-sdk.org/tutorials/nodetree
-		*/
-{%- endif %}
-		auto menu = this->getChildByID("bottom-menu");
-		menu->addChild(myButton);
-{% if comments %}
-		/**
-		 * The `_spr` string literal operator just prefixes the string with
-		 * your mod id followed by a slash. This is good practice for setting your own node ids.
-		*/
-{%- endif %}
-		myButton->setID("my-button"_spr);
-{% if comments %}
-		/**
-		 * We update the layout of the menu to ensure that our button is properly placed.
-		 * This is yet another Geode feature, see this page for more info about it:
-		 * https://docs.geode-sdk.org/tutorials/layouts
-		*/
-{%- endif %}
-		menu->updateLayout();
-{% if comments %}
-		/**
-		 * We return `true` to indicate that the class was properly initialized.
-		 */
-{%- endif %}
-		return true;
-	}
-{% if comments %}
-	/**
-	 * This is the callback function for the button we created earlier.
-	 * The signature for button callbacks must always be the same,
-	 * return type `void` and taking a `CCObject*`.
-	*/
-{%- endif %}
-	void onMyButton(CCObject*) {
-		FLAlertLayer::create("Geode", "Hello from my custom mod!", "OK")->show();
-	}
+
+struct IconPreset {
+    std::string name;
+    int cube, ship, ball, ufo, wave, robot, spider, swing, jetpack;
+    int color1, color2, color3;
+    bool glow;
+    int streak, shipFire, death;
+};
+
+template <>
+struct matjson::Serialize<IconPreset> {
+    static Result<IconPreset> fromJson(matjson::Value const& value) {
+        IconPreset p;
+        p.name = value["name"].asString().unwrapOr("Preset");
+        p.cube = value["cube"].asInt().unwrapOr(1);
+        p.ship = value["ship"].asInt().unwrapOr(1);
+        p.ball = value["ball"].asInt().unwrapOr(1);
+        p.ufo = value["ufo"].asInt().unwrapOr(1);
+        p.wave = value["wave"].asInt().unwrapOr(1);
+        p.robot = value["robot"].asInt().unwrapOr(1);
+        p.spider = value["spider"].asInt().unwrapOr(1);
+        p.swing = value["swing"].asInt().unwrapOr(1);
+        p.jetpack = value["jetpack"].asInt().unwrapOr(1);
+        p.color1 = value["color1"].asInt().unwrapOr(0);
+        p.color2 = value["color2"].asInt().unwrapOr(3);
+        p.color3 = value["color3"].asInt().unwrapOr(0);
+        p.glow = value["glow"].asBool().unwrapOr(false);
+        p.streak = value["streak"].asInt().unwrapOr(1);
+        p.shipFire = value["shipFire"].asInt().unwrapOr(1);
+        p.death = value["death"].asInt().unwrapOr(1);
+        return Ok(p);
+    }
+
+    static matjson::Value toJson(IconPreset const& p) {
+        return matjson::makeObject({
+            {"name", p.name},
+            {"cube", p.cube}, {"ship", p.ship}, {"ball", p.ball},
+            {"ufo", p.ufo}, {"wave", p.wave}, {"robot", p.robot},
+            {"spider", p.spider}, {"swing", p.swing}, {"jetpack", p.jetpack},
+            {"color1", p.color1}, {"color2", p.color2}, {"color3", p.color3},
+            {"glow", p.glow}, {"streak", p.streak},
+            {"shipFire", p.shipFire}, {"death", p.death}
+        });
+    }
+};
+
+class PresetsPopup : public geode::Popup {
+protected:
+    GJGarageLayer* m_garage = nullptr;
+    CCMenu* m_listMenu = nullptr;
+
+    bool init(GJGarageLayer* garage) {
+        if (!Popup::init(320.f, 240.f)) return false;
+        m_garage = garage;
+
+        this->setTitle("Icon Presets");
+
+        auto saveSpr = ButtonSprite::create("Save Current", "goldFont.fnt", "GJ_button_01.png", 0.75f);
+        auto saveBtn = CCMenuItemSpriteExtra::create(saveSpr, this, menu_selector(PresetsPopup::onSavePreset));
+        saveBtn->setPosition({m_size.width / 2, 32.f});
+        m_buttonMenu->addChild(saveBtn);
+
+        m_listMenu = CCMenu::create();
+        m_listMenu->setPosition({m_size.width / 2, m_size.height / 2 + 10.f});
+        m_mainLayer->addChild(m_listMenu);
+
+        refreshList();
+        return true;
+    }
+
+    void refreshList() {
+        m_listMenu->removeAllChildren();
+        auto presets = Mod::get()->getSavedValue<std::vector<IconPreset>>("presets");
+
+        if (presets.empty()) {
+            auto emptyLbl = CCLabelBMFont::create("No saved presets yet!", "bigFont.fnt");
+            emptyLbl->setScale(0.45f);
+            emptyLbl->setColor({200, 200, 200});
+            m_listMenu->addChild(emptyLbl);
+            return;
+        }
+
+        float startY = (presets.size() - 1) * 18.f;
+        for (size_t i = 0; i < presets.size(); ++i) {
+            auto& p = presets[i];
+            float y = startY - i * 36.f;
+
+            auto loadSpr = ButtonSprite::create(p.name.c_str(), "bigFont.fnt", "GJ_button_04.png", 0.65f);
+            auto loadBtn = CCMenuItemSpriteExtra::create(loadSpr, this, menu_selector(PresetsPopup::onLoadPreset));
+            loadBtn->setTag(static_cast<int>(i));
+            loadBtn->setPosition({-22.f, y});
+            m_listMenu->addChild(loadBtn);
+
+            auto delSpr = CCSprite::createWithSpriteFrameName("GJ_deleteIcon_001.png");
+            delSpr->setScale(0.75f);
+            auto delBtn = CCMenuItemSpriteExtra::create(delSpr, this, menu_selector(PresetsPopup::onDeletePreset));
+            delBtn->setTag(static_cast<int>(i));
+            delBtn->setPosition({105.f, y});
+            m_listMenu->addChild(delBtn);
+        }
+    }
+
+    void onSavePreset(CCObject*) {
+        auto gm = GameManager::sharedState();
+        auto presets = Mod::get()->getSavedValue<std::vector<IconPreset>>("presets");
+
+        if (presets.size() >= 6) {
+            FLAlertLayer::create("Limit Reached", "Maximum 6 presets supported in v1.0!", "OK")->show();
+            return;
+        }
+
+        IconPreset p;
+        p.name = fmt::format("Preset #{}", presets.size() + 1);
+        p.cube = gm->getPlayerFrame();
+        p.ship = gm->getPlayerShip();
+        p.ball = gm->getPlayerBall();
+        p.ufo = gm->getPlayerBird();
+        p.wave = gm->getPlayerDart();
+        p.robot = gm->getPlayerRobot();
+        p.spider = gm->getPlayerSpider();
+        p.swing = gm->getPlayerSwing();
+        p.jetpack = gm->getPlayerJetpack();
+        p.color1 = gm->getPlayerColor();
+        p.color2 = gm->getPlayerColor2();
+        p.color3 = gm->getPlayerGlowColor();
+        p.glow = gm->getPlayerGlow();
+        p.streak = gm->getPlayerStreak();
+        p.shipFire = gm->getPlayerShipFire();
+        p.death = gm->getPlayerDeathEffect();
+
+        presets.push_back(p);
+        Mod::get()->setSavedValue("presets", presets);
+        refreshList();
+    }
+
+    void onLoadPreset(CCObject* sender) {
+        int idx = sender->getTag();
+        auto presets = Mod::get()->getSavedValue<std::vector<IconPreset>>("presets");
+        if (idx < 0 || idx >= static_cast<int>(presets.size())) return;
+
+        auto& p = presets[idx];
+        auto gm = GameManager::sharedState();
+
+        gm->setPlayerFrame(p.cube);
+        gm->setPlayerShip(p.ship);
+        gm->setPlayerBall(p.ball);
+        gm->setPlayerBird(p.ufo);
+        gm->setPlayerDart(p.wave);
+        gm->setPlayerRobot(p.robot);
+        gm->setPlayerSpider(p.spider);
+        gm->setPlayerSwing(p.swing);
+        gm->setPlayerJetpack(p.jetpack);
+        gm->setPlayerColor(p.color1);
+        gm->setPlayerColor2(p.color2);
+        gm->setPlayerGlowColor(p.color3);
+        gm->setPlayerGlow(p.glow);
+        gm->setPlayerStreak(p.streak);
+        gm->setPlayerShipFire(p.shipFire);
+        gm->setPlayerDeathEffect(p.death);
+
+        if (m_garage) {
+            m_garage->updatePlayerColors();
+            if (m_garage->m_playerObject) {
+                m_garage->m_playerObject->updatePlayerFrame(p.cube);
+                m_garage->m_playerObject->updateGlowColor();
+            }
+        }
+        Notification::create(fmt::format("Loaded {}!", p.name), NotificationIcon::Success)->show();
+    }
+
+    void onDeletePreset(CCObject* sender) {
+        int idx = sender->getTag();
+        auto presets = Mod::get()->getSavedValue<std::vector<IconPreset>>("presets");
+        if (idx < 0 || idx >= static_cast<int>(presets.size())) return;
+
+        presets.erase(presets.begin() + idx);
+        Mod::get()->setSavedValue("presets", presets);
+        refreshList();
+    }
+
+public:
+    static PresetsPopup* create(GJGarageLayer* garage) {
+        auto ret = new PresetsPopup();
+        if (ret->init(garage)) {
+            ret->autorelease();
+            return ret;
+        }
+        delete ret;
+        return nullptr;
+    }
+};
+
+class $modify(MyGarageLayer, GJGarageLayer) {
+    bool init() {
+        if (!GJGarageLayer::init()) return false;
+
+        auto spr = CCSprite::createWithSpriteFrameName("GJ_plusBtn_001.png");
+        spr->setScale(0.7f);
+        auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(MyGarageLayer::onOpenPresets));
+
+        if (auto menu = this->getChildByID("shards-menu")) {
+            menu->addChild(btn);
+            menu->updateLayout();
+        } else {
+            auto customMenu = CCMenu::create();
+            customMenu->setPosition({35.f, 150.f});
+            customMenu->addChild(btn);
+            this->addChild(customMenu);
+        }
+
+        return true;
+    }
+
+    void onOpenPresets(CCObject*) {
+        PresetsPopup::create(this)->show();
+    }
 };
